@@ -9,7 +9,7 @@ const allowed = new Set(['index.html', 'pivot.html', 'styles.css', 'app.js', 'ph
 export function createLocalServer() {
 return http.createServer(async (req, res) => {
   const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'gallery.html';
-  if (!allowed.has(name) && !['assets/stblz.svg','assets/stblz.png','physics-status.js','auto-settings.js','signal-overview.js','scene-view.js','parameter-help.js','assessment-ui.js','control-assessment.js','gallery.html','gallery.js','gallery.css','exercises.html','exercises.js','exercises.css','exercise-models.js','stability.html','stability.css','stability.js'].includes(name)) { res.writeHead(404); res.end('No encontrado'); return; }
+  if (!allowed.has(name) && !['link-diagnostics.js','activity-ui.js','assets/stblz.svg','assets/stblz.png','physics-status.js','auto-settings.js','signal-overview.js','scene-view.js','parameter-help.js','assessment-ui.js','control-assessment.js','gallery.html','gallery.js','gallery.css','exercises.html','exercises.js','exercises.css','exercise-models.js','stability.html','stability.css','stability.js'].includes(name)) { res.writeHead(404); res.end('No encontrado'); return; }
   try {
     const data = await readFile(path.join(root, name));
     const ext=path.extname(name),contentType=ext==='.svg'?'image/svg+xml':ext==='.png'?'image/png':`${types[ext]}; charset=utf-8`;

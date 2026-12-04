@@ -48,9 +48,12 @@ export function initWorkspace({document,window,onLayout=()=>{},layers}){
     onLayout();
   }
   $('focusMode').onclick=()=>setFocusMode(!focusMode);
+  const toolsToggle=$('toolsToggle');
+  if(toolsToggle){toolsToggle.onclick=()=>{const opened=document.body.classList.toggle('tools-open');toolsToggle.setAttribute('aria-expanded',String(opened));};}
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
-    if($('viewOptions').open){$('viewOptions').open=false;$('viewOptions').querySelector('summary').focus();}
+    if(toolsToggle&&document.body.classList.contains('tools-open')){document.body.classList.remove('tools-open');toolsToggle.setAttribute('aria-expanded','false');toolsToggle.focus();}
+    else if($('viewOptions').open){$('viewOptions').open=false;$('viewOptions').querySelector('summary').focus();}
     else if(focusMode){setFocusMode(false);$('focusMode').focus();}
   });
   const pivot=document.body.dataset.system==='pivot';

@@ -2,7 +2,8 @@ const descriptions={height:'Recorrido vertical disponible para el centro de la b
 export function parameterHelp(field){
  const details=document.createElement('details');details.className='parameter-help';
  const summary=document.createElement('summary');summary.textContent='i';summary.setAttribute('aria-label',`Información sobre ${field.label}`);
- const info=document.createElement('span');info.textContent=(descriptions[field.key]||`${field.label}: parámetro de la planta, expresado en ${field.unit}.`)+` Rango: ${field.min} a ${field.max} ${field.unit}.`;
+ const activityDescriptions={activityDeadline:'Tiempo máximo para entrar definitivamente a la banda.',activityTolerance:'Porcentaje de la referencia usado para calcular la banda aceptable.',activityHold:'Tiempo continuo que debe permanecer dentro de la banda para confirmar el resultado.',activityOvershoot:'Exceso permitido respecto a la amplitud del cambio de referencia.'};
+ const info=document.createElement('span');info.textContent=(descriptions[field.key]||activityDescriptions[field.key]||`${field.label}: parámetro de la planta, expresado en ${field.unit}.`)+` Rango: ${field.min} a ${field.max} ${field.unit}.`;
  details.append(summary,info);return details;
 }
 export function createParameterControl(field,value){

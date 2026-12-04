@@ -28,7 +28,7 @@ for(const id of Object.keys(plantSpecs))test(`${id}: página completa, mandos, g
 });
 for(const system of ['ball','pivot'])test(`${system}: las plantas existentes conservan integración e interfaz`,async()=>{
   const f=createTestDOM(fs.readFileSync(new URL(system==='ball'?'./index.html':'./pivot.html',import.meta.url),'utf8'),system);f.install();
-  await import('./app.js?regression='+system);f.checkIds();assert.equal(f.document.getElementById('power'),null);assert.deepEqual(f.document.querySelectorAll('[role="tab"]').map(n=>n.id),['tab-settings','tab-data','tab-charts','tab-link']);f.window.estabiliza.receiveExternalCommand(.65);for(let i=0;i<30;i++)f.advance(16);
+  await import('./app.js?regression='+system);f.checkIds();assert.equal(f.document.getElementById('power'),null);assert.deepEqual(f.document.querySelectorAll('[role="tab"]').map(n=>n.id),['tab-settings','tab-data','tab-charts','tab-link','tab-activity']);f.window.estabiliza.receiveExternalCommand(.65);for(let i=0;i<30;i++)f.advance(16);
   assert.equal(f.window.estabiliza.readMeasurement().command,.65);assert.equal(f.document.querySelector('.back-home').getAttribute('href'),'/gallery.html');
   const schema=f.window.estabiliza.readSchema();assert.equal(schema.version,2);assert.equal(f.window.estabiliza.receiveExternalCommand({[schema.inputs[0].key]:.4}),true);assert.equal(f.window.estabiliza.receiveExternalCommand([.3,.4]),false);
 });

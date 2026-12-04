@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('ballBridge',{
   arm:parameters=>ipcRenderer.invoke('ball:arm',parameters),
   stop:()=>ipcRenderer.invoke('ball:stop'),
   perturb:kind=>ipcRenderer.invoke('ball:perturb',kind),
+  activity:config=>ipcRenderer.invoke('ball:activity',config),
   subscribe:callback=>{const handler=(_event,state)=>callback(state);ipcRenderer.on('ball:state',handler);return ()=>ipcRenderer.removeListener('ball:state',handler);}
 });
 contextBridge.exposeInMainWorld('desktopUpdates',{

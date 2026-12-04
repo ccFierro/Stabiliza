@@ -16,8 +16,9 @@ function readSettings(){try{return JSON.parse(fs.readFileSync(settingsFile(),'ut
 ipcMain.handle('settings:load',(event,key)=>{settingsAllowed(event,key);return readSettings()[key]||null;});
 ipcMain.handle('settings:save',(event,key,value)=>{settingsAllowed(event,key);if(!value||typeof value!=='object'||Array.isArray(value)||Object.values(value).some(v=>typeof v!=='number'||!Number.isFinite(v))||Object.keys(value).length>30)throw Error('Parámetros inválidos');const all=readSettings();all[key]=value;fs.writeFileSync(settingsFile(),JSON.stringify(all));});
 ipcMain.handle('ball:arm',async(event,parameters)=>{if(!ballSender(event))throw Error('Vista no autorizada');await ballBridge.arm(parameters);return ballBridge.snapshot();});
-ipcMain.handle('ball:stop',async event=>{if(!ballSender(event))throw Error('Vista no autorizada');await ballBridge.stop();});
+ipcMain.handle('ball:stop',async event=>{if(!ballSender(event))throw Error('Vista no autorizada');await ballBridge.stop();return ballBridge.snapshot();});
 ipcMain.handle('ball:perturb',(event,kind)=>{if(!ballSender(event))throw Error('Vista no autorizada');ballBridge.perturb(kind);});
+ipcMain.handle('ball:activity',(event,config)=>{if(!ballSender(event))throw Error('Vista no autorizada');ballBridge.configureActivity(config);});
 const labels={checking:'Buscando…',downloading:'Descargando',ready:'Lista para instalar',installing:'Instalando…',current:'Al día',error:'No se pudo actualizar',slow:'Conexión lenta',busy:'Pausa el ensayo para instalar',unconfigured:'Versión de desarrollo'};
 const show=(message,detail='')=>dialog.showMessageBox(window,{type:'info',title:'STBLZ',message,detail});
 function menu(){

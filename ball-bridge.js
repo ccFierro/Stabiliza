@@ -1,10 +1,12 @@
 import net from 'node:net';
 import {Plant,PivotPlant,parameterFields,pivotFields} from './physics.js';
 import {openNativeLink} from './native-ball-link.js';
+import {Activity,validateActivity,activityDefaults} from './activity.js';
 // Four little-endian doubles in, eight out. Physics advances only on STEP.
 export class BallBridge {
-  constructor(options={}){this.nativePorts=options.nativePorts;this.plant=new Plant();this.server=null;this.client=null;this.command=0;this.status='Manual';this.armed=false;}
-  snapshot(){const p=this.plant;return {armed:this.armed,connected:this.native?this.nativeConnected:!!this.client,time:p.time,y:p.y,v:p.v,air:p.air,lastForce:p.lastForce,command:this.command,status:this.status,native:!!this.native,reference:this.reference,assessment:this.assessment?.report(),feasibility:this.feasibility};}
+  constructor(options={}){this.nativePorts=options.nativePorts;this.activityConfig=activityDefaults;this.activity=new Activity();this.plant=new Plant();this.server=null;this.client=null;this.command=0;this.status='Manual';this.armed=false;}
+  snapshot(){const p=this.plant;return {armed:this.armed,connected:this.native?this.nativeConnected:!!this.client,time:p.time,y:p.y,v:p.v,air:p.air,lastForce:p.lastForce,command:this.command,status:this.status,native:!!this.native,reference:this.reference,assessment:this.assessment?.report(),feasibility:this.feasibility,activity:this.activity.snapshot(),linkFrames:this.linkFrames?.slice()||[]};}
+  configureActivity(config){if(this.armed)throw Error('Desenlaza para cambiar los criterios.');this.activityConfig=validateActivity(config);this.activity.finish('criterios modificados');this.activity.config=this.activityConfig;}
   async arm(config={},port=5050){
     if(this.armed)throw Error('El enlace ya está habilitado');
     this.system=config.system==='pivot'?'pivot':'ball';const fields=this.system==='pivot'?pivotFields:parameterFields;
@@ -45,5 +47,5 @@ export class BallBridge {
     });
   }
   perturb(kind){if(!this.client&&!this.nativeConnected)throw Error('Conecta MATLAB antes de perturbar');if(kind==='up')this.plant.impulse(1);else if(kind==='down')this.plant.impulse(-1);else if(kind==='air')this.plant.loseAir();else throw Error('Perturbación inválida');if(this.assessment&&Number.isFinite(this.reference))this.assessment.perturb(this.plant.time,this.plant.y,this.reference,kind);}
-  async stop(){this.armed=false;this.command=0;this.status='Manual';if(this.native){await this.native.stop();this.native=null;}this.client?.destroy();this.client=null;const server=this.server;this.server=null;if(server)await new Promise(resolve=>server.close(resolve));}
+  async stop(){this.armed=false;this.command=0;this.status='Manual';this.activity.finish('desenlazado');if(this.native){await this.native.stop();this.native=null;}this.client?.destroy();this.client=null;const server=this.server;this.server=null;if(server)await new Promise(resolve=>server.close(resolve));}
 }

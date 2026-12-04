@@ -8,11 +8,15 @@ import {createSceneView} from './scene-view.js';
 import {installAutoSettings} from './auto-settings.js';
 import {addSignalOverview} from './signal-overview.js';
 import {createPhysicsStatus,pivotFeasibility} from './physics-status.js';
+import {initActivityUI} from './activity-ui.js';
+import {initLinkDiagnostics} from './link-diagnostics.js';
 const $ = id => document.getElementById(id);
 const isPivot=document.body.dataset.system==='pivot';
 addSignalOverview(document);
 const assessmentUI=isPivot?null:initAssessmentUI();
 const pivotStatus=isPivot?createPhysicsStatus(document):null;
+const activityUI=initActivityUI(document,window,isPivot);
+const updateLinkDiagnostics=initLinkDiagnostics(document);
 const parameters=isPivot?pivotParameters:ballParameters, parameterFields=isPivot?pivotFields:ballFields;
 const plant = isPivot?new PivotPlant():new Plant(), inputSource = new InputSource();
 const dt = 0.005;
@@ -259,7 +263,7 @@ if($('automaticMode')){
  const toggle=$('automaticMode');toggle.disabled=!window.ballBridge;
  if(window.ballBridge){
  $('tcpHelp').textContent='Activa Enlazar antes de iniciar Simulink. Desenlaza para cambiar los parametros fisicos.';
- toggle.onchange=async()=>{toggle.disabled=true;try{if(toggle.checked){if(settings.isRestoring()||!settings.flush())throw Error('Espera o corrige los par\u00e1metros antes de enlazar.');await window.ballBridge.arm({...plant.parameters,system:isPivot?'pivot':'ball',protocol:'native'});resetExperiment();tcpMode=true;paused=true;}else{await window.ballBridge.stop();tcpMode=false;tcpConnected=false;resetExperiment();paused=true;}updatePause();syncInputUI();}catch(error){toggle.checked=tcpMode;toast(error.message);}finally{toggle.disabled=false;}};
- window.ballBridge.subscribe(state=>{if(!tcpMode)return;assessmentUI?.update(state);if(state.native&&Number.isFinite(state.reference))reference=state.reference;const previous=plant.time,previousV=plant.v;Object.assign(plant,{time:state.time,y:state.y,v:state.v,air:state.air,lastForce:state.lastForce});command=state.command;tcpConnected=state.connected;paused=!tcpConnected;if(state.time<previous){samples=[];nextSample=0;}if(state.time>previous){acceleration=(state.v-previousV)/(state.time-previous);advanceAirAnimation(Math.min(.1,state.time-previous));samples.push(sampleState());if(samples.length>12000)samples.shift();}updatePause();syncInputUI();$('connectionLabel').textContent=state.status;$('tcpHelp').textContent=state.status+(state.native?' | Send 5051 / Receive 5052':' | TCP 5050');render();});
+ toggle.onchange=async()=>{toggle.disabled=true;try{if(toggle.checked){if(settings.isRestoring()||!settings.flush())throw Error('Espera o corrige los par\u00e1metros antes de enlazar.');await window.ballBridge.arm({...plant.parameters,system:isPivot?'pivot':'ball',protocol:'native'});resetExperiment();tcpMode=true;paused=true;}else{const finalState=await window.ballBridge.stop();tcpMode=false;tcpConnected=false;activityUI.update({...finalState,height:plant.parameters.height,angleLimit:plant.parameters.angleLimit});resetExperiment();paused=true;}updatePause();syncInputUI();}catch(error){toggle.checked=tcpMode;toast(error.message);}finally{toggle.disabled=false;}};
+ window.ballBridge.subscribe(state=>{if(!tcpMode)return;assessmentUI?.update(state);updateLinkDiagnostics(state);activityUI.update({...state,height:plant.parameters.height,angleLimit:plant.parameters.angleLimit});if(state.native&&Number.isFinite(state.reference))reference=state.reference;const previous=plant.time,previousV=plant.v;Object.assign(plant,{time:state.time,y:state.y,v:state.v,air:state.air,lastForce:state.lastForce});command=state.command;tcpConnected=state.connected;paused=!tcpConnected;if(state.time<previous){samples=[];nextSample=0;}if(state.time>previous){acceleration=(state.v-previousV)/(state.time-previous);advanceAirAnimation(Math.min(.1,state.time-previous));samples.push(sampleState());if(samples.length>12000)samples.shift();}updatePause();syncInputUI();$('connectionLabel').textContent=state.status;$('tcpHelp').textContent=state.status+(state.native?' | Send 5051 / Receive 5052':' | TCP 5050');render();});
  }
 }

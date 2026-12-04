@@ -6,6 +6,18 @@ const net = require('node:net');
 async function checkNativeLink(window,origin){
   const js=code=>window.webContents.executeJavaScript(code);
   await window.loadURL(origin+'/index.html');
+  await js("document.getElementById('focusMode').click()");
+  const visible=await js("(()=>{const r=document.getElementById('scene').getBoundingClientRect();return r.width>300&&r.height>200&&r.left>=0&&r.right<=innerWidth})()");
+  if(!visible)throw Error('Solo planta no muestra la escena');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-focus.png'),(await window.webContents.capturePage()).toPNG());
+  await js("document.getElementById('focusMode').click();document.getElementById('tab-activity').click()");
+  if(await js("document.querySelectorAll('#activityControls input[type=range]').length")!==4)throw Error('Faltan sliders de actividad');
+  await new Promise(r=>setTimeout(r,300));await fs.writeFile(path.join(process.cwd(),'dist','preview-activity.png'),(await window.webContents.capturePage()).toPNG());
+  window.setMinimumSize(320,500);window.setSize(700,850);await new Promise(r=>setTimeout(r,200));
+  const narrow=await js("(()=>{const button=document.getElementById('toolsToggle');button.click();return getComputedStyle(document.getElementById('toolbox')).display!=='none'&&document.documentElement.scrollWidth<=innerWidth})()");
+  if(!narrow)throw Error('No funciona el panel flotante');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-floating-tools.png'),(await window.webContents.capturePage()).toPNG());
+  await js("document.getElementById('toolsToggle').click()");window.setMinimumSize(760,600);window.setSize(1440,960);
   await new Promise(r=>setTimeout(r,300));
   await js("document.getElementById('config-mass').value='10';document.getElementById('config-fanSpeed').value='6';document.getElementById('parameterForm').dispatchEvent(new Event('input',{bubbles:true}))");
   await new Promise(r=>setTimeout(r,700));
