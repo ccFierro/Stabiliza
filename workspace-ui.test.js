@@ -66,7 +66,4 @@ test('Las capas visuales controlan los elementos correctos de ambas plantas',()=
     });
   }
 });
-test('El selector de sistemas se cierra con Escape y devuelve el foco',()=>{
-  const f=fixture();f.nodes.get('scenePickerToggle').onclick();assert.equal(f.nodes.get('sceneChoices').hidden,false);
-  f.key('Escape');assert.equal(f.nodes.get('sceneChoices').hidden,true);assert.equal(f.document.activeElement,f.nodes.get('scenePickerToggle'));
-});
+

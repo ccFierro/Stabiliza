@@ -18,3 +18,13 @@ test('Comparación interpola, exige cobertura y rechaza CSV inválido',()=>{
  assert.throws(()=>parseCSV('t,i\n0,1\n0,2',e));assert.throws(()=>parseCSV('t,i\n0,NaN\n1,2',e));assert.throws(()=>parseCSV('t,i\n0,\n1,2',e));assert.throws(()=>compare([{t:0,i:0},{t:3,i:3}],data,'i'));
 });
 test('Ediciones extremas no bloquean la interfaz con integración ilimitada',()=>{assert.throws(()=>simulate(get('rl'),{u:25,R:10000,L:.001},1000));assert.throws(()=>simulate(get('rl'),{u:25,R:0,L:1},1));});
+test('RLC: respuesta analítica amortiguada y balance de tensiones',()=>{
+ const e=get('rlc'),p=e.defaults,alpha=p.R/(2*p.L),w=Math.sqrt(1/(p.L*p.C)-alpha*alpha);
+ for(const r of simulate(e,p,e.duration)){const expected=p.u*(1-Math.exp(-alpha*r.t)*(Math.cos(w*r.t)+alpha/w*Math.sin(w*r.t)));assert.ok(Math.abs(r.vc-expected)<1e-6);assert.ok(Math.abs(r.vr+r.vl+r.vc-p.u)<1e-10);}
+});
+test('Dos masas: acción-reacción y equilibrio estático independiente',()=>{
+ const e=get('masses'),p=e.defaults,rows=simulate(e,p,150);
+ assert.equal(rows[0].a1,0);assert.equal(rows[0].a2,p.u/p.m2);
+ for(const r of rows)assert.ok(Math.abs(p.m1*r.a1+p.m2*r.a2-(p.u-p.k1*r.x1-p.b1*r.v1))<1e-10);
+ const last=rows.at(-1);assert.ok(Math.abs(last.x1-p.u/p.k1)<1e-6);assert.ok(Math.abs(last.x2-(p.u/p.k1+p.u/p.k2))<1e-6);
+});

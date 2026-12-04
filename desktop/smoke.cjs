@@ -3,31 +3,36 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { app } = require('electron');
 const net = require('node:net');
-async function checkBallLink(window,origin){
+async function checkNativeLink(window,origin){
   const js=code=>window.webContents.executeJavaScript(code);
-  await js("document.getElementById('tab-link').click(); document.getElementById('automaticMode').checked=true; document.getElementById('automaticMode').onchange()");
-  const socket=net.createConnection({host:'127.0.0.1',port:5050});
-  await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('error',reject);});
-  async function exchange(values){
-    const packet=Buffer.alloc(32);values.forEach((value,i)=>packet.writeDoubleLE(value,i*8));
-    return new Promise((resolve,reject)=>{
-      let buffer=Buffer.alloc(0);
-      const timer=setTimeout(()=>{socket.destroy();reject(Error('TCP timeout'));},3000);
-      const data=chunk=>{buffer=Buffer.concat([buffer,chunk]);if(buffer.length>=64){clearTimeout(timer);socket.off('data',data);resolve(buffer);}};
-      socket.on('data',data);socket.write(packet);
-    });
-  }
+  await window.loadURL(origin+'/index.html');
+  await new Promise(r=>setTimeout(r,300));
+  await js("document.getElementById('config-mass').value='10';document.getElementById('config-fanSpeed').value='6';document.getElementById('parameterForm').dispatchEvent(new Event('input',{bubbles:true}))");
+  await new Promise(r=>setTimeout(r,700));
+  if(await js("document.getElementById('physicalFeasibility').dataset.status")!=='impossible')throw Error('No actualiza viabilidad automáticamente');
+  await window.reload();await new Promise(r=>setTimeout(r,500));
+  if(await js("document.getElementById('config-mass').value")!=='10')throw Error('No recupera parámetros guardados');
+  await js("document.getElementById('defaultParameters').click()");await new Promise(r=>setTimeout(r,200));
+  await js("document.getElementById('tab-link').click();document.getElementById('automaticMode').checked=true;document.getElementById('automaticMode').onchange()");
+  const tx=net.createConnection({host:'127.0.0.1',port:5061});
+  await new Promise((r,j)=>{tx.once('connect',r);tx.once('error',j);});
+  const rx=net.createConnection({host:'127.0.0.1',port:5062});
+  const read=()=>new Promise((resolve,reject)=>{let b=Buffer.alloc(0);const timer=setTimeout(()=>reject(Error('Native timeout')),3000);const receive=d=>{b=Buffer.concat([b,d]);if(b.length>=24){clearTimeout(timer);rx.off('data',receive);resolve(b);}};rx.on('data',receive);});
   try{
-    await exchange([0,0,0,.01]);
-    for(let i=1;i<=100;i++)await exchange([1,i,.5,.01]);
-    await new Promise(resolve=>setTimeout(resolve,150));
-    const state=await js('window.estabiliza.readMeasurement()');
-    if(Math.abs(state.time-1)>1e-8||!state.connected)throw Error('La interfaz no refleja la física TCP');
-    await fs.writeFile(path.join(process.cwd(),'dist','preview-link.png'),(await window.webContents.capturePage()).toPNG());
-    const closed=new Promise(resolve=>socket.once('close',resolve));
-    await window.loadURL(`${origin}/gallery.html`);
-    await Promise.race([closed,new Promise((_,reject)=>setTimeout(()=>reject(Error('Salir no desconecta TCP')),3000))]);
-  }finally{socket.destroy();}
+    let measurement=await read();
+    for(let i=0;i<2000;i++){const frame=Buffer.alloc(16);frame.writeDoubleLE(Math.max(0,Math.min(1,.6+.5*(.5-measurement.readDoubleLE(8)))));frame.writeDoubleLE(.5,8);const reply=read();tx.write(frame);measurement=await reply;}
+    await new Promise(r=>setTimeout(r,150));
+    await js("document.getElementById('tab-data').click()");
+    await new Promise(r=>setTimeout(r,350));
+    const summary=await js("document.getElementById('assessmentSummary').textContent");
+    if(!summary.includes('Fuera de criterio'))throw Error('No evalua el sobreimpulso del ensayo');
+    await js("document.querySelector('.assessment').scrollIntoView()");
+    await fs.writeFile(path.join(process.cwd(),'dist','preview-assessment.png'),(await window.webContents.capturePage()).toPNG());
+    await js("document.getElementById('tab-link').click()");
+    await new Promise(r=>setTimeout(r,350));
+    await fs.writeFile(path.join(process.cwd(),'dist','preview-native-link.png'),(await window.webContents.capturePage()).toPNG());
+  }finally{tx.destroy();rx.destroy();}
+  await js("document.getElementById('automaticMode').checked=false;document.getElementById('automaticMode').onchange()");
 }
 exports.run = async (window, origin) => {
   const results = [];
@@ -51,9 +56,41 @@ exports.run = async (window, origin) => {
   await window.webContents.executeJavaScript("document.getElementById('continue').click()");
   await galleryLoaded;
   if(window.webContents.getURL()!==`${origin}/gallery.html`)throw new Error('El inicio no lleva a la galería');
+  const sections=await window.webContents.executeJavaScript("[...document.querySelectorAll('.section-card')].map(a=>a.getAttribute('href'))");
+  if(sections.length!==0||await window.webContents.executeJavaScript("document.querySelectorAll('.scene-card').length")!==8)throw Error('Inicio debe mostrar las ocho plantas');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-home.png'),(await window.webContents.capturePage()).toPNG());
+  window.setMinimumSize(320,500);window.setSize(390,850);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  if(!await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'))throw Error('Inicio desborda');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-home-mobile.png'),(await window.webContents.capturePage()).toPNG());
+  window.setMinimumSize(760,600);window.setSize(1440,960);
+  await window.loadURL(`${origin}/gallery.html?section=exercises`);
+  const models=await window.webContents.executeJavaScript("[...document.querySelectorAll('[data-model]')].map(a=>({id:a.dataset.model,href:a.getAttribute('href'),name:a.querySelector('h2').textContent}))");
+  if(models.length!==8||new Set(models.map(m=>m.id)).size!==8)throw Error('Catalogo de ejercicios incompleto');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-catalogue.png'),(await window.webContents.capturePage()).toPNG());
+  for(const model of models){
+    await window.loadURL(`${origin}/${model.href}`);
+    if(await window.webContents.executeJavaScript("document.getElementById('exerciseName').textContent")!==model.name)throw Error('Enlace incorrecto: '+model.id);
+  }
+  await window.loadURL(`${origin}/gallery.html?section=plants`);
+  await window.loadURL(origin+'/stability.html');
+  if(!await window.webContents.executeJavaScript("!document.getElementById('reference').open && document.querySelectorAll('#routhTable tbody tr').length===4 && !!document.getElementById('worksheet')"))throw Error('Fallo ejercicio estabilidad');
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-routh.png'),(await window.webContents.capturePage()).toPNG());
+  await window.webContents.executeJavaScript("document.querySelector('[name=prediction]').value='Prueba de borrador';document.querySelector('[name=prediction]').dispatchEvent(new Event('input',{bubbles:true}))");
+  await window.reload();
+  await new Promise(resolve=>setTimeout(resolve,250));
+  if(!await window.webContents.executeJavaScript("document.querySelector('[name=prediction]').value==='Prueba de borrador'"))throw Error('No conserva respuestas');
+  await window.webContents.executeJavaScript("localStorage.removeItem('estabiliza-routh-case-01');document.querySelector('[name=prediction]').value=''");
+  await window.webContents.executeJavaScript("document.getElementById('reference').open=true;document.getElementById('reference').scrollIntoView()");
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-stability.png'),(await window.webContents.capturePage()).toPNG());
+  window.setMinimumSize(320,500);window.setSize(390,850);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  if(!await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'))throw Error('Estabilidad desborda');
+  window.setMinimumSize(760,600);window.setSize(1440,960);
+  await window.loadURL(origin+'/gallery.html?section=plants');
   const cards=await window.webContents.executeJavaScript("[...document.querySelectorAll('.scene-card')].map(a=>({system:a.dataset.scene,route:a.getAttribute('href')}))");
   if(cards.length!==8||new Set(cards.map(c=>c.system)).size!==8)throw new Error('La galería no contiene las ocho plantas');
-  if(cards.filter(c=>c.route).length!==1||cards.find(c=>c.route)?.system!=='ball')throw new Error('Solo la bola debe estar habilitada');
+  if(cards.filter(c=>c.route).length!==2)throw new Error('Solo bola y pivote deben abrir');
   const noPlant=await window.webContents.executeJavaScript('typeof window.estabiliza === "undefined"');
   if(!noPlant)throw new Error('Hay una planta ejecutándose detrás de la galería');
   await fs.writeFile(path.join(process.cwd(),'dist','preview-gallery.png'),(await window.webContents.capturePage()).toPNG());
@@ -73,7 +110,7 @@ exports.run = async (window, origin) => {
       await new Promise(resolve=>setTimeout(resolve,100));
     } while(Date.now()<deadline);
     if (state?.system !== system) throw new Error(`No se inicializó ${system}`);
-    const back=await window.webContents.executeJavaScript("document.querySelector('.brand').getAttribute('href')");
+    const back=await window.webContents.executeJavaScript("document.querySelector('.back-home').getAttribute('href')");
     if(back!=='/gallery.html')throw new Error(`Falta el acceso a la galería en ${system}`);
     const isolated = await window.webContents.executeJavaScript('typeof require === "undefined" && typeof process === "undefined"');
     if (!isolated) throw new Error('Node expuesto en la interfaz');
@@ -88,31 +125,47 @@ exports.run = async (window, origin) => {
       await fs.writeFile(path.join(process.cwd(),'dist',`preview-${system}.png`),(await window.webContents.capturePage()).toPNG());
     }
   }
-  await checkBallLink(window,origin);
-  results.push({tcp:true,navigationDisconnect:true});
+  await window.loadURL(origin+'/index.html');
+
+
+  await checkNativeLink(window,origin);
+  results.push({nativeTCP:true,assessment:true});
   await window.loadURL(`${origin}/exercises.html`);
   await new Promise(resolve=>setTimeout(resolve,250));
   const learning=await window.webContents.executeJavaScript(`(async()=>{
     const $=id=>document.getElementById(id);
     const exercises=[...document.querySelectorAll('[data-exercise]')];
-    if(exercises.length!==6)throw Error('Faltan ejercicios');
-    for(const button of exercises){button.click();$('randomize').click();if(document.querySelectorAll('.plot').length<3||$('status').classList.contains('error'))throw Error('Fallo al generar '+button.dataset.exercise);}
+    if(exercises.length!==8)throw Error('Faltan ejercicios');
+    for(const button of exercises){button.click();$('randomize').click();if(document.querySelectorAll('.signal-line').length<3||$('status').classList.contains('error'))throw Error('Fallo al generar '+button.dataset.exercise);}
     const saved={format:'estabiliza-exercise',version:1,model:'rc',parameters:{u:12,R1:1200,R2:3500,C:.00045},duration:12,initial:'zero',input:'step-at-zero'};
     const caseTransfer=new DataTransfer();caseTransfer.items.add(new File([JSON.stringify(saved)],'ejercicio.json',{type:'application/json'}));
     $('loadCase').files=caseTransfer.files;await $('loadCase').onchange({target:$('loadCase')});
     if($('p-R1').value!=='1200'||!$('exerciseName').textContent.includes('R₁'))throw Error('No se recupera el ejercicio');
-    exercises[0].click();
-    const {simulate,exercises:models}=await import('/exercise-models.js');
-    const model=models[0],rows=simulate(model,model.defaults,model.duration);
-    const csv='t,i\\n'+rows.map(r=>r.t+','+r.i).join('\\n');
-    const transfer=new DataTransfer();transfer.items.add(new File([csv],'resultado.csv',{type:'text/csv'}));
-    $('importCSV').files=transfer.files;await $('importCSV').onchange({target:$('importCSV')});
-    if($('comparisonStatus').classList.contains('error')||!$('metrics').querySelector('tbody tr'))throw Error('Fallo al comparar CSV');
-    $('legend').firstElementChild.click();if(document.querySelectorAll('.plot').length!==2)throw Error('La leyenda no oculta señales');
-    $('legend').firstElementChild.click();return {exercises:6,csv:true,legend:true};
+    exercises.find(b=>b.dataset.exercise==='rl').click();
+    if($('exercisePicker').open)throw Error('Selector abierto al iniciar');
+    $('chooseExercise').click();if(!$('exercisePicker').open)throw Error('No abre selector');$('closePicker').click();
+    if(!document.querySelector('#equation mfrac'))throw Error('Falta formato matematico');
+    if($('importCSV')||$('hints')||$('restore'))throw Error('Controles retirados siguen presentes');
+    $('legend').firstElementChild.click();if(document.querySelectorAll('.signal-line').length!==2)throw Error('Leyenda no oculta');
+    $('legend').firstElementChild.click();$('separate').click();
+    if(document.querySelectorAll('.plot').length!==3)throw Error('No separa graficos');
+    $('combined').click();if(document.querySelectorAll('.plot').length!==1)throw Error('No agrupa graficos');
+    document.querySelector('[data-exercise="lc"]').click();
+    if(document.querySelectorAll('.equation-row').length!==2)throw Error('Faltan ecuaciones LC');
+    if(!document.querySelector('#equation msubsup')||document.querySelectorAll('.requested-output').length!==2)throw Error('Falta integral o solicitud');
+    const cards=[...document.querySelector('.main-column').children];
+    if(!cards[1].classList.contains('exercise-details')||!cards[1].querySelector('.request-card'))throw Error('Orden incorrecto');
+    document.querySelector('.parameter-links [data-parameter="L1"]').click();
+    if(document.activeElement.id!=='p-L1')throw Error('No enlaza parametro');
+    if(!document.querySelector('.equation-constant.parameter-active'))throw Error('No resalta constante');
+    document.activeElement.blur();
+    return {exercises:8,equations:true,combined:true,legend:true,parameterLinks:true};
   })()`);
   await new Promise(resolve=>setTimeout(resolve,200));
   await fs.writeFile(path.join(process.cwd(),'dist','preview-exercises.png'),(await window.webContents.capturePage()).toPNG());
+  await window.webContents.executeJavaScript("document.querySelector('[data-exercise=\"masses\"]').click();document.querySelector('.exercise-details').scrollIntoView({block:'start'})");
+  await new Promise(resolve=>setTimeout(resolve,200));
+  await fs.writeFile(path.join(process.cwd(),'dist','preview-requests.png'),(await window.webContents.capturePage()).toPNG());
   await window.webContents.executeJavaScript("document.getElementById('plots').scrollIntoView({block:'start'})");
   await new Promise(resolve=>setTimeout(resolve,200));
   await fs.writeFile(path.join(process.cwd(),'dist','preview-exercise-plots.png'),(await window.webContents.capturePage()).toPNG());

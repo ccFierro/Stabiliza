@@ -2,9 +2,9 @@ const $=id=>document.getElementById(id);
 let current;
 const copy={
   checking:['Buscando actualizaciones','Estamos comprobando si hay una nueva versión del laboratorio.'],
-  downloading:['Actualizando Estabiliza','Descargando la nueva versión. Puedes abrir el laboratorio sin esperar.'],
+  downloading:['Actualizando STBLZ','Descargando la nueva versión. Puedes abrir el laboratorio sin esperar.'],
   ready:['Actualización preparada','La descarga está completa. Ya puedes instalar la nueva versión.'],
-  installing:['Instalando actualización','Estabiliza se cerrará un momento y volverá a abrirse automáticamente.'],
+  installing:['Instalando actualización','STBLZ se cerrará un momento y volverá a abrirse automáticamente.'],
   current:['Todo está al día','Tienes la versión más reciente.'],
   slow:['La conexión está tardando','Puedes seguir trabajando mientras terminamos la comprobación.'],
   error:['No se pudo actualizar','La versión instalada sigue disponible. Puedes volver a intentarlo.'],

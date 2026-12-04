@@ -16,6 +16,7 @@ export function createTestDOM(html,system){
     set innerHTML(html){this.children=[];this._text='';parse(html,this);}
     append(...items){for(let n of items){if(typeof n==='string'){const text=new Element('#text');text._text=n;n=text;}if(n.parentElement)n.parentElement.children=n.parentElement.children.filter(c=>c!==n);n.parentElement=this;this.children.push(n);}}
     replaceChildren(...items){this.children=[];this._text='';this.append(...items);}
+    prepend(...items){const old=[...this.children];this.children=[];this.append(...items,...old);}
     addEventListener(k,fn){(this.listeners[k]??=[]).push(fn);}
     focus(){document.activeElement=this;}
     contains(n){return n===this||walk(this).includes(n);}

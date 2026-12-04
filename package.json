@@ -1,9 +1,9 @@
 {
   "name": "sistemas-estabilizados",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "description": "Laboratorio didáctico de sistemas de control",
-  "author": "Estabiliza",
+  "author": "STBLZ",
   "repository": {
     "type": "git",
     "url": "https://github.com/ccFierro/Stabiliza.git"

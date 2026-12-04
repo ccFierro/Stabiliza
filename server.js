@@ -9,17 +9,18 @@ const allowed = new Set(['index.html', 'pivot.html', 'styles.css', 'app.js', 'ph
 export function createLocalServer() {
 return http.createServer(async (req, res) => {
   const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'gallery.html';
-  if (['pivot.html','lab.html'].includes(name)) { res.writeHead(302, { Location: '/gallery.html', 'Cache-Control': 'no-store' }); res.end(); return; }
-  if (!allowed.has(name) && !['gallery.html','gallery.js','gallery.css','exercises.html','exercises.js','exercises.css','exercise-models.js'].includes(name)) { res.writeHead(404); res.end('No encontrado'); return; }
+  if (!allowed.has(name) && !['assets/stblz.svg','assets/stblz.png','physics-status.js','auto-settings.js','signal-overview.js','scene-view.js','parameter-help.js','assessment-ui.js','control-assessment.js','gallery.html','gallery.js','gallery.css','exercises.html','exercises.js','exercises.css','exercise-models.js','stability.html','stability.css','stability.js'].includes(name)) { res.writeHead(404); res.end('No encontrado'); return; }
   try {
     const data = await readFile(path.join(root, name));
-    res.writeHead(200, { 'Content-Type': `${types[path.extname(name)]}; charset=utf-8`, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
+    const ext=path.extname(name),contentType=ext==='.svg'?'image/svg+xml':ext==='.png'?'image/png':`${types[ext]}; charset=utf-8`;
+    res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     res.end(data);
   } catch { res.writeHead(500); res.end('No se pudo abrir el archivo'); }
 });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 const server = createLocalServer();
-server.listen(3000, '127.0.0.1', () => console.log('Laboratorio local: http://127.0.0.1:3000'));
+const port=Number(process.argv.find(arg=>arg.startsWith('--port='))?.slice(7)||3000);
+server.listen(port, '127.0.0.1', () => console.log(`Laboratorio local: http://127.0.0.1:${port}`));
 server.on('error', error => { console.error(error.message); process.exitCode = 1; });
 }

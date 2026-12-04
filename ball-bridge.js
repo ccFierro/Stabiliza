@@ -1,13 +1,17 @@
 import net from 'node:net';
-import {Plant,parameterFields} from './physics.js';
+import {Plant,PivotPlant,parameterFields,pivotFields} from './physics.js';
+import {openNativeLink} from './native-ball-link.js';
 // Four little-endian doubles in, eight out. Physics advances only on STEP.
 export class BallBridge {
-  constructor(){this.plant=new Plant();this.server=null;this.client=null;this.command=0;this.status='Manual';this.armed=false;}
-  snapshot(){const p=this.plant;return {armed:this.armed,connected:!!this.client,time:p.time,y:p.y,v:p.v,air:p.air,lastForce:p.lastForce,command:this.command,status:this.status};}
+  constructor(options={}){this.nativePorts=options.nativePorts;this.plant=new Plant();this.server=null;this.client=null;this.command=0;this.status='Manual';this.armed=false;}
+  snapshot(){const p=this.plant;return {armed:this.armed,connected:this.native?this.nativeConnected:!!this.client,time:p.time,y:p.y,v:p.v,air:p.air,lastForce:p.lastForce,command:this.command,status:this.status,native:!!this.native,reference:this.reference,assessment:this.assessment?.report(),feasibility:this.feasibility};}
   async arm(config={},port=5050){
     if(this.armed)throw Error('El enlace ya está habilitado');
-    const clean={};for(const f of parameterFields)if(Object.hasOwn(config,f.key))clean[f.key]=config[f.key];
-    this.plant=new Plant(clean);this.command=0;
+    this.system=config.system==='pivot'?'pivot':'ball';const fields=this.system==='pivot'?pivotFields:parameterFields;
+    const clean={};for(const f of fields)if(Object.hasOwn(config,f.key))clean[f.key]=config[f.key];
+    this.plant=this.system==='pivot'?new PivotPlant(clean):new Plant(clean);this.command=0;
+    this.assessment=null;this.feasibility=null;this.reference=undefined;
+    if(config.protocol==='native'){this.native=await openNativeLink(this,...(this.nativePorts||[]));this.armed=true;this.status='Esperando conexión de Simulink';return this.native.ports[0];}
     const server=net.createServer(socket=>this.accept(socket));this.server=server;
     try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});}
     catch(error){this.server=null;throw error;}
@@ -40,6 +44,6 @@ export class BallBridge {
       }
     });
   }
-  perturb(kind){if(!this.client)throw Error('Conecta MATLAB antes de perturbar');if(kind==='up')this.plant.impulse(1);else if(kind==='down')this.plant.impulse(-1);else if(kind==='air')this.plant.loseAir();else throw Error('Perturbación inválida');}
-  async stop(){this.armed=false;this.command=0;this.status='Manual';this.client?.destroy();this.client=null;const server=this.server;this.server=null;if(server)await new Promise(resolve=>server.close(resolve));}
+  perturb(kind){if(!this.client&&!this.nativeConnected)throw Error('Conecta MATLAB antes de perturbar');if(kind==='up')this.plant.impulse(1);else if(kind==='down')this.plant.impulse(-1);else if(kind==='air')this.plant.loseAir();else throw Error('Perturbación inválida');if(this.assessment&&Number.isFinite(this.reference))this.assessment.perturb(this.plant.time,this.plant.y,this.reference,kind);}
+  async stop(){this.armed=false;this.command=0;this.status='Manual';if(this.native){await this.native.stop();this.native=null;}this.client?.destroy();this.client=null;const server=this.server;this.server=null;if(server)await new Promise(resolve=>server.close(resolve));}
 }

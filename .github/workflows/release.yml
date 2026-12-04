@@ -27,7 +27,7 @@ jobs:
       - name: Verificar galeria, bola y enlace TCP en el ejecutable
         shell: pwsh
         run: |
-          $appProcess = Start-Process -FilePath '.\dist\win-unpacked\Estabiliza.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
+          $appProcess = Start-Process -FilePath '.\dist\win-unpacked\STBLZ.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
           if (-not $appProcess.WaitForExit(120000)) { $appProcess.Kill(); throw 'Tiempo de prueba agotado' }
           if ($appProcess.ExitCode -ne 0) { throw 'La prueba del ejecutable falló' }
           if (-not (Test-Path 'dist/smoke-results.json')) { throw 'Falta el resultado de la prueba' }
@@ -44,8 +44,8 @@ jobs:
             if (matches.length === 0) {
               await github.rest.repos.createRelease({
                 ...context.repo, tag_name: tag, target_commitish: context.sha,
-                name: `Estabiliza ${tag}`, draft: true, prerelease: false,
-                body: 'Instalador Windows x64. Inicio simplificado, bola levitadora habilitada y bloque MATLAB System sin Instrument Control Toolbox. Revisar antes de publicar.'
+                name: `STBLZ ${tag}`, draft: true, prerelease: false,
+                body: 'Instalador Windows x64. Revisar los cambios y los archivos de actualización antes de publicar.'
               });
             }
       - name: Subir archivos al borrador (etiqueta)
@@ -55,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
-          name: Estabiliza-Windows
+          name: STBLZ-Windows
           path: |
             dist/*.exe
             dist/*.blockmap

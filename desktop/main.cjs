@@ -7,13 +7,19 @@ const {canInstall}=require('./update-policy.cjs');
 const {Updates}=require('./updates.cjs');
 const smoke=process.argv.includes('--smoke-test');
 if(smoke)app.setPath('userData',path.join(app.getPath('temp'),`estabiliza-smoke-${process.pid}`));
+else app.setPath('userData',path.join(app.getPath('appData'),'sistemas-estabilizados'));
 let window,progressWindow,server,origin,updates,ballBridge;
-function ballSender(event){return event.sender===window?.webContents&&event.senderFrame===event.sender.mainFrame&&event.senderFrame.url===`${origin}/index.html`;}
+function ballSender(event){return event.sender===window?.webContents&&event.senderFrame===event.sender.mainFrame&&[`${origin}/index.html`,`${origin}/pivot.html`].includes(event.senderFrame.url);}
+function settingsAllowed(event,key){if(event.sender!==window?.webContents||event.senderFrame!==event.sender.mainFrame)throw Error('Vista no autorizada');const url=new URL(event.senderFrame.url);if(url.origin!==origin||!['/index.html','/pivot.html','/lab.html'].includes(url.pathname)||!['ball','pivot','pendulum','boiler','maglev','tanks','beam','twin'].includes(key))throw Error('Configuración no autorizada');}
+function settingsFile(){return path.join(app.getPath('userData'),'plant-settings.json');}
+function readSettings(){try{return JSON.parse(fs.readFileSync(settingsFile(),'utf8'));}catch{return {};}}
+ipcMain.handle('settings:load',(event,key)=>{settingsAllowed(event,key);return readSettings()[key]||null;});
+ipcMain.handle('settings:save',(event,key,value)=>{settingsAllowed(event,key);if(!value||typeof value!=='object'||Array.isArray(value)||Object.values(value).some(v=>typeof v!=='number'||!Number.isFinite(v))||Object.keys(value).length>30)throw Error('Parámetros inválidos');const all=readSettings();all[key]=value;fs.writeFileSync(settingsFile(),JSON.stringify(all));});
 ipcMain.handle('ball:arm',async(event,parameters)=>{if(!ballSender(event))throw Error('Vista no autorizada');await ballBridge.arm(parameters);return ballBridge.snapshot();});
 ipcMain.handle('ball:stop',async event=>{if(!ballSender(event))throw Error('Vista no autorizada');await ballBridge.stop();});
 ipcMain.handle('ball:perturb',(event,kind)=>{if(!ballSender(event))throw Error('Vista no autorizada');ballBridge.perturb(kind);});
 const labels={checking:'Buscando…',downloading:'Descargando',ready:'Lista para instalar',installing:'Instalando…',current:'Al día',error:'No se pudo actualizar',slow:'Conexión lenta',busy:'Pausa el ensayo para instalar',unconfigured:'Versión de desarrollo'};
-const show=(message,detail='')=>dialog.showMessageBox(window,{type:'info',title:'Estabiliza',message,detail});
+const show=(message,detail='')=>dialog.showMessageBox(window,{type:'info',title:'STBLZ',message,detail});
 function menu(){
   const state=updates.state;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -27,8 +33,8 @@ function menu(){
     ]},
     {label:'Ayuda',submenu:[
       {label:'Archivos MATLAB / Simulink',click:()=>void shell.openPath(app.isPackaged?path.join(process.resourcesPath,'matlab'):path.join(__dirname,'..','matlab'))},
-      {label:'Novedades de esta versión',click:()=>show(`Novedades · Estabiliza ${app.getVersion()}`,'Nueva plataforma de ejercicios: seis modelos, casos aleatorios, gráficos, pistas de Simulink y comparación CSV. Acceso desde la portada.')},
-      {label:'Acerca de Estabiliza',click:()=>show(`Estabiliza ${app.getVersion()}`,'Laboratorio local de sistemas de control. Enlace local MATLAB / Simulink disponible para la bola levitadora.')}
+      {label:'Novedades de esta versión',click:()=>show(`Novedades · STBLZ ${app.getVersion()}`,'Nueva plataforma de ejercicios: seis modelos, casos aleatorios, gráficos, pistas de Simulink y comparación CSV. Acceso desde la portada.')},
+      {label:'Acerca de STBLZ',click:()=>show(`STBLZ ${app.getVersion()}`,'Laboratorio local de sistemas de control. Enlace local MATLAB / Simulink disponible para la bola levitadora.')}
     ]}
   ]));
 }
@@ -67,13 +73,13 @@ else{
   app.whenReady().then(async()=>{
     const {createLocalServer}=await import(pathToFileURL(path.join(__dirname,'..','server.js')).href);
     const {BallBridge}=await import(pathToFileURL(path.join(__dirname,'..','ball-bridge.js')).href);
-    ballBridge=new BallBridge();
+    ballBridge=new BallBridge(smoke?{nativePorts:[5061,5062]}:{});
     server=createLocalServer();
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
     origin=`http://127.0.0.1:${server.address().port}`;
     session.defaultSession.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
-    const desktopTitle=`Estabiliza · v${app.getVersion()}`;
+    const desktopTitle=`STBLZ · v${app.getVersion()}`;
     window=new BrowserWindow({width:1440,height:960,minWidth:760,minHeight:600,backgroundColor:'#edf5f5',title:desktopTitle,show:false,webPreferences:preferences()});
     window.on('page-title-updated',event=>{event.preventDefault();window.setTitle(desktopTitle);});
     restrict(window.webContents);
@@ -104,7 +110,7 @@ else{
     await window.loadURL(`${origin}/update.html`);
     void updates.check();
     setInterval(()=>void updates.check(),6*60*60*1000).unref();
-  }).catch(error=>{dialog.showErrorBox('No se pudo iniciar Estabiliza',error.message);app.quit();});
+  }).catch(error=>{dialog.showErrorBox('No se pudo iniciar STBLZ',error.message);app.quit();});
   app.on('window-all-closed',()=>app.quit());
   app.on('before-quit',()=>{void ballBridge?.stop();server?.close();});
 }

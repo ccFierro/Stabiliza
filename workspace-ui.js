@@ -35,11 +35,7 @@ export function initWorkspace({document,window,onLayout=()=>{},layers}){
   }
   reducedMotion.addEventListener('change',event=>{if(event.matches){animation?.cancel();animation=null;}});
 
-  const picker=$('scenePickerToggle'),choices=$('sceneChoices');
-  function setPicker(open){choices.hidden=!open;picker.setAttribute('aria-expanded',String(open));}
-  picker.onclick=()=>setPicker(choices.hidden);
   document.addEventListener('pointerdown',event=>{
-    if(!$('sceneSwitcher').contains(event.target))setPicker(false);
     if(!$('viewOptions').contains(event.target))$('viewOptions').open=false;
   });
   let focusMode=false;
@@ -54,8 +50,7 @@ export function initWorkspace({document,window,onLayout=()=>{},layers}){
   $('focusMode').onclick=()=>setFocusMode(!focusMode);
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
-    if(!choices.hidden){setPicker(false);picker.focus();}
-    else if($('viewOptions').open){$('viewOptions').open=false;$('viewOptions').querySelector('summary').focus();}
+    if($('viewOptions').open){$('viewOptions').open=false;$('viewOptions').querySelector('summary').focus();}
     else if(focusMode){setFocusMode(false);$('focusMode').focus();}
   });
   const pivot=document.body.dataset.system==='pivot';

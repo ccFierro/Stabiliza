@@ -1,5 +1,7 @@
 # Enlace genérico con MATLAB / Simulink
 
+**Opción recomendada si dispones de Instrument Control Toolbox:** ejecutar `crear_modelo_tcp` y seguir [la práctica con bloques TCP/IP Send y Receive](TCP_BLOQUES.md). Usa puertos 5051 y 5052 y habilita la evaluación de desempeño en Datos. El resto de este documento describe el enlace anterior `EstabilizaBall` por el puerto 5050, que sigue disponible seleccionándolo en la app.
+
 La app necesita estar en **Bola levitadora → Enlace → Automático**. La física automática se ejecuta en el proceso local de la aplicación; MATLAB envía mandos y recibe estados. No hay PID dentro de la app.
 
 Requisitos: MATLAB con `tcpclient`; para el bloque, también Simulink con MATLAB System en ejecución interpretada. **No se requiere Instrument Control Toolbox**, ni compilador ni Simulink Coder. No se promete compatibilidad con todas las versiones antiguas; comprobar `exist('tcpclient','file')` y la disponibilidad de MATLAB System. Esta primera integración es un prototipo a validar en las versiones del curso.

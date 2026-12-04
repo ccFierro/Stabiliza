@@ -2,12 +2,21 @@ import { initWorkspace } from './workspace-ui.js';
 import { Plant, PivotPlant, clamp, parameters as ballParameters, parameterFields as ballFields, pivotParameters, pivotFields } from './physics.js';
 import { InputSource } from './input-source.js';
 import { createScopes } from './scopes.js';
+import {initAssessmentUI} from './assessment-ui.js';
+import {createParameterControl,resetParameterControls} from './parameter-help.js';
+import {createSceneView} from './scene-view.js';
+import {installAutoSettings} from './auto-settings.js';
+import {addSignalOverview} from './signal-overview.js';
+import {createPhysicsStatus,pivotFeasibility} from './physics-status.js';
 const $ = id => document.getElementById(id);
 const isPivot=document.body.dataset.system==='pivot';
+addSignalOverview(document);
+const assessmentUI=isPivot?null:initAssessmentUI();
+const pivotStatus=isPivot?createPhysicsStatus(document):null;
 const parameters=isPivot?pivotParameters:ballParameters, parameterFields=isPivot?pivotFields:ballFields;
 const plant = isPivot?new PivotPlant():new Plant(), inputSource = new InputSource();
 const dt = 0.005;
-let paused = false, reference = isPivot?0:.5, command = 0;
+let paused = true, reference = isPivot?0:.5, command = 0;
 const displayFactor=isPivot?180/Math.PI:100, positionUnit=isPivot?'°':'cm', velocityUnit=isPivot?'rad/s':'m/s';
 const bounds=()=>isPivot?[-plant.parameters.angleLimit,plant.parameters.angleLimit]:[0,plant.parameters.height];
 let accumulator = 0, last = performance.now(), samples = [], nextSample = 0, fanAngle = 0, toastTimer;
@@ -20,8 +29,8 @@ function updateScale() {
   if(isPivot){
     const limit=plant.parameters.angleLimit,deg=limit*180/Math.PI;
     reference=clamp(reference,-limit*.9,limit*.9);
-    $('reference').min=-deg*.9;$('reference').max=deg*.9;$('reference').step=.1;$('reference').value=reference*180/Math.PI;
-    $('referenceMin').textContent=`${(-deg*.9).toFixed(0)}°`;$('referenceMax').textContent=`${(deg*.9).toFixed(0)}°`;
+    if($('reference'))$('reference').min=-deg*.9;if($('reference'))$('reference').max=deg*.9;if($('reference'))$('reference').step=.1;if($('reference'))$('reference').value=reference*180/Math.PI;
+    if($('referenceMin'))$('referenceMin').textContent=`${(-deg*.9).toFixed(0)}°`;if($('referenceMax'))$('referenceMax').textContent=`${(deg*.9).toFixed(0)}°`;
     $('plantSummary').textContent=`Modelo didáctico · brazo de ${plant.parameters.length} m · motor de ${Math.round(plant.parameters.motorMass*1000)} g`;
     $('chart').setAttribute('aria-label',`Gráfico de ángulo entre ${-deg} y ${deg} grados`);
     $('pivotRuler').replaceChildren();
@@ -41,13 +50,13 @@ function updateScale() {
     if (i % 2 === 0) svg('text',{x:215,y:y+4,'text-anchor':'end',fill:'#88a6a3','font-size':10,'font-family':'monospace'},$('ruler')).textContent = +(h*i*10).toFixed(1);
   }
   svg('text',{x:228,y:58,fill:'#92a28f','font-size':9,'text-anchor':'end'},$('ruler')).textContent='cm';
-  $('reference').min = h*5;
-  $('reference').max = h*95;
-  $('reference').step = .1;
+  if($('reference'))$('reference').min = h*5;
+  if($('reference'))$('reference').max = h*95;
+  if($('reference'))$('reference').step = .1;
   reference = clamp(reference,h*.05,h*.95);
-  $('reference').value = reference*100;
-  $('referenceMin').textContent = `${+(h*5).toFixed(1)} cm`;
-  $('referenceMax').textContent = `${+(h*95).toFixed(1)} cm`;
+  if($('reference'))$('reference').value = reference*100;
+  if($('referenceMin'))$('referenceMin').textContent = `${+(h*5).toFixed(1)} cm`;
+  if($('referenceMax'))$('referenceMax').textContent = `${+(h*95).toFixed(1)} cm`;
   $('plantSummary').textContent = `Modelo didáctico · esfera de ${+(plant.parameters.mass*1000).toFixed(1)} g · recorrido de ${h} m`;
   $('chart').setAttribute('aria-label',`Gráfico temporal de altura y referencia entre 0 y ${h*100} centímetros`);
 }
@@ -82,35 +91,22 @@ for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener(
   const bounds=dialog.getBoundingClientRect();
   if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)dialog.close();
 });
-$('navGuide').onclick=()=>openDialog('guideDialog');
-$('navModel').onclick=()=>openDialog('modelDialog');
-let zoom=1;
-const apparatus=$('apparatus');
-const viewWidth=()=>!isPivot&&apparatus.clientWidth<480?440:660;
-function updateView(){
-  const width=viewWidth();
-  apparatus.setAttribute('viewBox',`${330-width/2/zoom} ${255-255/zoom} ${width/zoom} ${510/zoom}`);
-  $('zoomValue').textContent=`${Math.round(zoom*100)} %`;
-  $('zoomOut').disabled=zoom<=.75;$('zoomIn').disabled=zoom>=3;
-}
-$('zoomIn').onclick=()=>{zoom=clamp(zoom+.25,.75,3);updateView();};
-$('zoomOut').onclick=()=>{zoom=clamp(zoom-.25,.75,3);updateView();};
-$('zoomReset').onclick=()=>{zoom=1;updateView();};
-updateView();
-window.addEventListener('resize',updateView);
+if($('navGuide'))$('navGuide').onclick=()=>openDialog('guideDialog');
+if($('navModel'))$('navModel').onclick=()=>openDialog('modelDialog');
+const updateView=createSceneView({document,window,width:()=>!isPivot&&$('apparatus').clientWidth<480?440:660});
 initWorkspace({document,window,onLayout:updateView});
 function syncInputUI() {
   const connected=tcpMode||inputSource.connected;
-  $('localInputs').disabled=connected;
+  if($('localInputs'))$('localInputs').disabled=connected;
   $('configurationInputs').disabled=connected;
-  $('pause').disabled=$('reset').disabled=connected;
-  $('controlBadge').textContent=connected?'EXTERNO':'MANUAL';
+  if($('pause'))if($('pause'))$('pause').disabled=connected;if($('reset'))if($('reset'))$('reset').disabled=connected;
+  if($('controlBadge'))$('controlBadge').textContent=connected?'EXTERNO':'MANUAL';
   $('connectionStatus').classList.toggle('external',connected);
   $('connectionLabel').textContent=connected?'Entrada externa activa':'Control local';
-  $('sourceTitle').textContent=connected?'Mando externo activo':'Sin comunicación externa';
-  $('sourceDescription').textContent=tcpMode?'TCP local · 127.0.0.1:5050 · Física sincronizada por pasos':connected?'Mando externo activo.':'Activa Automático y ejecuta el ejemplo o el bloque EstabilizaBall en MATLAB.';
-  $('modeHelp').textContent=connected?'La planta está recibiendo el mando de una fuente externa.':isPivot?'Aplica mando al motor. El ángulo resulta del empuje, el peso y la inercia.':'Aplica potencia al ventilador. La altura es el resultado de la física.';
-  $('power').value=(tcpMode?command:connected?inputSource.external:inputSource.manual)*100;
+  if($('sourceTitle'))$('sourceTitle').textContent=connected?'Mando externo activo':'Sin comunicación externa';
+  if($('sourceDescription'))$('sourceDescription').textContent=tcpMode?(true?'TCP local · Send 5051 / Receive 5052 · Paso 0.01 s':'TCP local · 5050 · Enlace EstabilizaBall'):connected?'Mando externo activo.':'Selecciona el enlace, activa Automático y ejecuta el modelo correspondiente en Simulink.';
+  if($('modeHelp'))$('modeHelp').textContent=connected?'La planta está recibiendo el mando de una fuente externa.':isPivot?'Aplica mando al motor. El ángulo resulta del empuje, el peso y la inercia.':'Aplica potencia al ventilador. La altura es el resultado de la física.';
+  if($('power'))$('power').value=(tcpMode?command:connected?inputSource.external:inputSource.manual)*100;
 }
 // Adapter contract for a future transport. No connection is inferred from a button.
 window.estabiliza = Object.freeze({
@@ -128,34 +124,17 @@ window.estabiliza = Object.freeze({
   readMeasurement() {return {system:isPivot?'pivot':'ball',time:plant.time,...(isPivot?{angle:plant.y,angularVelocity:plant.v,thrust:plant.air}:{height:plant.y,velocity:plant.v,air:plant.air}),command,commands:[command],reference,paused,halted:false,connected:tcpMode||inputSource.connected,parameters:{...plant.parameters},units:isPivot?{angle:'rad',angularVelocity:'rad/s',thrust:'N'}:{height:'m',velocity:'m/s',air:'m/s'}};},
   readSchema(){return {version:2,system:isPivot?'pivot':'ball',inputs:[{key:isPivot?'motor':'fan',label:isPivot?'Motor':'Ventilador',min:0,max:1,unit:'normalized'}],measurements:isPivot?{angle:'rad',angularVelocity:'rad/s',thrust:'N'}:{height:'m',velocity:'m/s',air:'m/s'},reference:{key:isPivot?'angle':'height',unit:isPivot?'rad':'m'},timeoutMs:500};}
 });
-$('reference').oninput=e=>{if(!inputSource.connected){reference=Number(e.target.value)/displayFactor;render();}};
-$('power').oninput=e=>{inputSource.setManual(Number(e.target.value)/100);};
+if($('reference'))$('reference').oninput=e=>{if(!inputSource.connected){reference=Number(e.target.value)/displayFactor;render();}};
+if($('power'))$('power').oninput=e=>{inputSource.setManual(Number(e.target.value)/100);};
 for(const button of document.querySelectorAll('[data-power]'))button.onclick=()=>{
-  if(inputSource.setManual(Number(button.dataset.power)/100))$('power').value=button.dataset.power;
+  if(inputSource.setManual(Number(button.dataset.power)/100))if($('power'))$('power').value=button.dataset.power;
 };
-$('pause').onclick=()=>{if(tcpMode||inputSource.connected)return;paused=!paused; accumulator=0;updatePause();};
-function updatePause() { $('pause').innerHTML=paused?'▶ <span>Continuar</span>':'Ⅱ <span>Pausar</span>'; $('runLabel').textContent=paused?'Simulación en pausa':'Simulación activa';$('runningDot').style.background=paused?'#a57c33':'#00979d';for(const id of ['pushUp','pushDown','airLoss']) $(id).disabled=paused; }
+if($('pause'))$('pause').onclick=()=>{if(tcpMode||inputSource.connected)return;paused=!paused; accumulator=0;updatePause();};
+function updatePause() { if($('pause'))$('pause').innerHTML=paused?'▶ <span>Continuar</span>':'Ⅱ <span>Pausar</span>'; $('runLabel').textContent=paused?'Esperando enlace':'Simulación activa';$('runningDot').style.background=paused?'#a57c33':'#00979d';for(const id of ['pushUp','pushDown','airLoss']) $(id).disabled=paused; }
 function resetExperiment() {plant.reset();inputSource.disconnect();syncInputUI();samples=[];nextSample=0;accumulator=0;command=0;acceleration=0;fanAngle=0;particles.forEach((p,i)=>{p.distance=(i*47)%(isPivot?110:350);});render();}
-$('reset').onclick=()=>{if(tcpMode||inputSource.connected)return;resetExperiment();toast('Planta reiniciada · mando en 0 %');};
-for(const field of parameterFields) {
-  const label=document.createElement('label');
-  label.textContent=`${field.label} (${field.unit})`;
-  const input=document.createElement('input');
-  Object.assign(input,{id:`config-${field.key}`,name:field.key,type:'number',min:field.min,max:field.max,step:field.step,required:true,value:parameters[field.key]/field.scale});
-  label.append(input);$('parameterFields').append(label);
-}
-$('parameterForm').onsubmit=e=>{
-  e.preventDefault();
-  if(tcpMode||inputSource.connected){$('configStatus').textContent='Desconecta el mando externo antes de modificar la planta.';return;}
-  const next={};for(const field of parameterFields)next[field.key]=Number($(`config-${field.key}`).value)*field.scale;
-  try {plant.configure(next);updateScale();resetExperiment();$('configStatus').textContent='Configuración aplicada. Se reiniciaron la planta y el registro de datos.';}
-  catch(error){$('configStatus').textContent=error.message;}
-};
-$('defaultParameters').onclick=()=>{
-  if(tcpMode||inputSource.connected)return;
-  for(const field of parameterFields)$(`config-${field.key}`).value=parameters[field.key]/field.scale;
-  $('configStatus').textContent='Valores originales cargados. Pulsa Aplicar para iniciar el ensayo con ellos.';
-};
+if($('reset'))$('reset').onclick=()=>{if(tcpMode||inputSource.connected)return;resetExperiment();toast('Planta reiniciada · mando en 0 %');};
+for(const field of parameterFields)$('parameterFields').append(createParameterControl(field,parameters[field.key]/field.scale));
+const settings=installAutoSettings({document,window,key:isPivot?'pivot':'ball',fields:parameterFields.map(f=>({...f,defaultValue:parameters[f.key]/f.scale})),canApply:()=>!tcpMode&&!inputSource.connected,apply:next=>{plant.configure(next);updateScale();resetExperiment();}});
 $('pushUp').onclick=()=>{if(tcpMode){void window.ballBridge.perturb('up').catch(error=>toast(error.message));return;}plant.impulse(1);toast(isPivot?'Impulso antihorario · +0,8 rad/s':'Impulso hacia arriba · +0,75 m/s');};
 $('pushDown').onclick=()=>{if(tcpMode){void window.ballBridge.perturb('down').catch(error=>toast(error.message));return;}plant.impulse(-1);toast(isPivot?'Impulso horario · −0,8 rad/s':'Impulso hacia abajo · −0,75 m/s');};
 $('airLoss').onclick=()=>{if(tcpMode){void window.ballBridge.perturb('air').catch(error=>toast(error.message));return;}plant.loseAir();toast(isPivot?'Empuje objetivo reducido un 45 % durante 1 s':'Flujo reducido un 45 % durante 1 s');};
@@ -179,13 +158,15 @@ function render() {
   $('heightText').textContent=`${(plant.y*100).toFixed(1)} cm`;
   renderBallIndicators();
   }
-  $('referenceValue').innerHTML=`${+(reference*displayFactor).toFixed(1)} <small>${positionUnit}</small>`;
+  if($('referenceValue'))$('referenceValue').innerHTML=`${+(reference*displayFactor).toFixed(1)} <small>${positionUnit}</small>`;
   const equilibrium=plant.equilibrium(reference);
-  $('equilibriumValue').textContent=`${(equilibrium*100).toFixed(1)} %`;
-  $('reachability').textContent=equilibrium>1?'Este marcador requiere más del 100 % de mando. Revisa la masa o la capacidad del actuador.':'El equilibrio está dentro del rango del actuador. El cálculo es informativo y no garantiza estabilidad.';
-  $('reachability').classList.toggle('unreachable',equilibrium>1);
+  assessmentUI?.physical(plant.parameters,reference);
+  if(pivotStatus){const f=pivotFeasibility(plant.parameters,reference);pivotStatus(f.status,f.status==='impossible'?'Empuje insuficiente':f.status==='limited'?'Poco margen de actuación':f.status==='outside'?'Referencia fuera del límite':'Física viable',`Referencia: ${(reference*180/Math.PI).toFixed(1)}°. Mando de equilibrio: ${(100*f.required).toFixed(1)} %. Este equilibrio no garantiza estabilidad.`);}
+  if($('equilibriumValue'))$('equilibriumValue').textContent=`${(equilibrium*100).toFixed(1)} %`;
+  if($('reachability'))$('reachability').textContent=equilibrium>1?'Este marcador requiere más del 100 % de mando. Revisa la masa o la capacidad del actuador.':'El equilibrio está dentro del rango del actuador. El cálculo es informativo y no garantiza estabilidad.';
+  if($('reachability'))$('reachability').classList.toggle('unreachable',equilibrium>1);
   for(const button of document.querySelectorAll('[data-power]'))button.setAttribute('aria-pressed',String(Math.abs(Number(button.dataset.power)-command*100)<.05));
-  $('powerValue').innerHTML=`${(command*100).toFixed(0)} <small>%</small>`;
+  if($('powerValue'))$('powerValue').innerHTML=`${(command*100).toFixed(0)} <small>%</small>`;
   $('time').textContent=`t = ${plant.time.toFixed(2)} s`;
   $('airValue').textContent=`${plant.air.toFixed(2)} ${isPivot?'N':'m/s'}`;
   $('metricHeight').innerHTML=`${(plant.y*displayFactor).toFixed(1)} <small>${positionUnit}</small>`;
@@ -272,13 +253,13 @@ function frame(now) {
   render();requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange',()=>{last=performance.now();accumulator=0;if(document.hidden&&inputSource.connected){inputSource.disconnect();command=0;syncInputUI();}});
-syncInputUI();render();requestAnimationFrame(frame);
+syncInputUI();updatePause();render();requestAnimationFrame(frame);
 
-if(!isPivot&&$('automaticMode')){
+if($('automaticMode')){
  const toggle=$('automaticMode');toggle.disabled=!window.ballBridge;
  if(window.ballBridge){
- $('tcpHelp').textContent='Manual / Automático · El cambio de modo reinicia el ensayo.';
- toggle.onchange=async()=>{toggle.disabled=true;try{if(toggle.checked){await window.ballBridge.arm(plant.parameters);resetExperiment();tcpMode=true;paused=true;}else{await window.ballBridge.stop();tcpMode=false;tcpConnected=false;resetExperiment();paused=true;}updatePause();syncInputUI();}catch(error){toggle.checked=tcpMode;toast(error.message);}finally{toggle.disabled=false;}};
- window.ballBridge.subscribe(state=>{if(!tcpMode)return;const previous=plant.time,previousV=plant.v;Object.assign(plant,{time:state.time,y:state.y,v:state.v,air:state.air,lastForce:state.lastForce});command=state.command;tcpConnected=state.connected;paused=!tcpConnected;if(state.time<previous){samples=[];nextSample=0;}if(state.time>previous){acceleration=(state.v-previousV)/(state.time-previous);advanceAirAnimation(Math.min(.1,state.time-previous));samples.push(sampleState());if(samples.length>12000)samples.shift();}updatePause();syncInputUI();$('connectionLabel').textContent=state.status;$('tcpHelp').textContent=state.status+' · 127.0.0.1:5050';render();});
+ $('tcpHelp').textContent='Activa Enlazar antes de iniciar Simulink. Desenlaza para cambiar los parametros fisicos.';
+ toggle.onchange=async()=>{toggle.disabled=true;try{if(toggle.checked){if(settings.isRestoring()||!settings.flush())throw Error('Espera o corrige los par\u00e1metros antes de enlazar.');await window.ballBridge.arm({...plant.parameters,system:isPivot?'pivot':'ball',protocol:'native'});resetExperiment();tcpMode=true;paused=true;}else{await window.ballBridge.stop();tcpMode=false;tcpConnected=false;resetExperiment();paused=true;}updatePause();syncInputUI();}catch(error){toggle.checked=tcpMode;toast(error.message);}finally{toggle.disabled=false;}};
+ window.ballBridge.subscribe(state=>{if(!tcpMode)return;assessmentUI?.update(state);if(state.native&&Number.isFinite(state.reference))reference=state.reference;const previous=plant.time,previousV=plant.v;Object.assign(plant,{time:state.time,y:state.y,v:state.v,air:state.air,lastForce:state.lastForce});command=state.command;tcpConnected=state.connected;paused=!tcpConnected;if(state.time<previous){samples=[];nextSample=0;}if(state.time>previous){acceleration=(state.v-previousV)/(state.time-previous);advanceAirAnimation(Math.min(.1,state.time-previous));samples.push(sampleState());if(samples.length>12000)samples.shift();}updatePause();syncInputUI();$('connectionLabel').textContent=state.status;$('tcpHelp').textContent=state.status+(state.native?' | Send 5051 / Receive 5052':' | TCP 5050');render();});
  }
 }

@@ -1,0 +1,11 @@
+export function installAutoSettings({document,window,key,fields,apply,canApply}){
+ const $=id=>document.getElementById(id),form=$('parameterForm'),status=$('configStatus');let timer,changed=false,restoring=true;
+ const read=()=>{const result={};for(const field of fields){const input=$(`config-${field.key}`),n=Number(input.value);if(input.value===''||!Number.isFinite(n)||n<field.min-1e-9||n>field.max+1e-9)throw Error(`Valor fuera de rango: ${field.label} debe estar entre ${field.min} y ${field.max} ${field.unit}.`);result[field.key]=n*field.scale;}return result;};
+ const persist=async value=>{try{if(window.plantSettings)await window.plantSettings.save(key,value);else window.localStorage.setItem('estabiliza-parameters-'+key,JSON.stringify(value));status.textContent='Cambios guardados automáticamente · ensayo reiniciado.';}catch{status.textContent='Cambios aplicados; no se pudieron guardar para la próxima sesión.';}};
+ const commit=()=>{clearTimeout(timer);timer=null;if(!canApply()){status.textContent='Desenlaza antes de modificar la planta.';return false;}try{const values=read();apply(values);void persist(values);return true;}catch(e){status.textContent=e.message;return false;}};
+ form.onsubmit=e=>{e.preventDefault();commit();};
+ form.addEventListener('input',()=>{changed=true;clearTimeout(timer);status.textContent='Guardando cambios…';timer=setTimeout(commit,350);});
+ $('defaultParameters').onclick=()=>{if(!canApply())return;for(const f of fields){const v=f.defaultValue;$(`config-${f.key}`).value=v;$(`range-${f.key}`).value=v;}changed=true;commit();};
+ (async()=>{try{const saved=window.plantSettings?await window.plantSettings.load(key):JSON.parse(window.localStorage.getItem('estabiliza-parameters-'+key)||'null');if(!saved||changed||!canApply())return;apply(saved);for(const field of fields){const v=saved[field.key]/field.scale;$(`config-${field.key}`).value=v;$(`range-${field.key}`).value=v;}status.textContent='Parámetros guardados recuperados.';}catch{status.textContent='No se pudieron recuperar los parámetros guardados.';}finally{restoring=false;}})();
+ return {flush(){if(timer){clearTimeout(timer);timer=null;return commit();}return true;},isRestoring:()=>restoring};
+}
